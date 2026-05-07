@@ -2,17 +2,29 @@ package com.linkjobs.service.impl;
 
 import com.linkjobs.dto.vacante.VacanteRequest;
 import com.linkjobs.dto.vacante.VacanteResponse;
-import com.linkjobs.entity.*;
+import com.linkjobs.entity.EmpresaProfile;
+import com.linkjobs.entity.Skill;
+import com.linkjobs.entity.User;
+import com.linkjobs.entity.Vacante;
+import com.linkjobs.entity.VacanteEstado;
+import com.linkjobs.entity.VacanteSkill;
 import com.linkjobs.mapper.VacanteMapper;
-import com.linkjobs.repository.*;
+import com.linkjobs.repository.EmpresaProfileRepository;
+import com.linkjobs.repository.SkillRepository;
+import com.linkjobs.repository.UserRepository;
+import com.linkjobs.repository.VacanteRepository;
+import com.linkjobs.repository.specification.VacanteSpecification;
 import com.linkjobs.service.VacanteService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +32,7 @@ public class VacanteServiceImpl implements VacanteService {
 
     private final VacanteRepository vacanteRepository;
     private final EmpresaProfileRepository empresaProfileRepository;
+    private final UserRepository userRepository;
     private final SkillRepository skillRepository;
     private final VacanteMapper vacanteMapper;
 
@@ -30,23 +43,9 @@ public class VacanteServiceImpl implements VacanteService {
         Vacante vacante = vacanteMapper.toEntity(request);
         vacante.setEmpresa(empresa);
         vacante.setEstado(VacanteEstado.ACTIVA);
+        attachSkills(vacante, request.getSkillIds());
 
-        // Agregar skills requeridas
-        List<Skill> skills = skillRepository.findAllById(request.getSkillIds());
-        if (skills.size() != request.getSkillIds().size()) {
-            throw new IllegalArgumentException("Una o más skills no existen");
-        }
-        for (Skill skill : skills) {
-            VacanteSkill vacanteSkill = VacanteSkill.builder()
-                    .vacante(vacante)
-                    .skill(skill)
-                    .requerido(true)  // Por defecto requeridas
-                    .build();
-            vacante.getSkills().add(vacanteSkill);
-        }
-
-        Vacante saved = vacanteRepository.save(vacante);
-        return vacanteMapper.toResponse(saved);
+        return vacanteMapper.toResponse(vacanteRepository.save(vacante));
     }
 
     @Override
@@ -54,6 +53,7 @@ public class VacanteServiceImpl implements VacanteService {
     public VacanteResponse update(String email, Long id, VacanteRequest request) {
         Vacante vacante = vacanteRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Vacante no encontrada"));
+
         EmpresaProfile empresa = getEmpresaByEmail(email);
         if (!vacante.getEmpresa().getId().equals(empresa.getId())) {
             throw new IllegalArgumentException("No tienes permiso para editar esta vacante");
@@ -66,20 +66,10 @@ public class VacanteServiceImpl implements VacanteService {
         vacante.setSalarioMin(request.getSalarioMin());
         vacante.setSalarioMax(request.getSalarioMax());
 
-        // Actualizar skills (simplificado, podrías mejorar)
         vacante.getSkills().clear();
-        List<Skill> skills = skillRepository.findAllById(request.getSkillIds());
-        for (Skill skill : skills) {
-            VacanteSkill vacanteSkill = VacanteSkill.builder()
-                    .vacante(vacante)
-                    .skill(skill)
-                    .requerido(true)
-                    .build();
-            vacante.getSkills().add(vacanteSkill);
-        }
+        attachSkills(vacante, request.getSkillIds());
 
-        Vacante saved = vacanteRepository.save(vacante);
-        return vacanteMapper.toResponse(saved);
+        return vacanteMapper.toResponse(vacanteRepository.save(vacante));
     }
 
     @Override
@@ -87,14 +77,17 @@ public class VacanteServiceImpl implements VacanteService {
     public void delete(String email, Long id) {
         Vacante vacante = vacanteRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Vacante no encontrada"));
+
         EmpresaProfile empresa = getEmpresaByEmail(email);
         if (!vacante.getEmpresa().getId().equals(empresa.getId())) {
             throw new IllegalArgumentException("No tienes permiso para eliminar esta vacante");
         }
+
         vacanteRepository.delete(vacante);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public VacanteResponse findById(Long id) {
         Vacante vacante = vacanteRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Vacante no encontrada"));
@@ -102,8 +95,21 @@ public class VacanteServiceImpl implements VacanteService {
     }
 
     @Override
-    public Page<VacanteResponse> findAll(Pageable pageable) {
-        return vacanteRepository.findAll(pageable).map(vacanteMapper::toResponse);
+    @Transactional(readOnly = true)
+    public Page<VacanteResponse> findAll(
+            String ciudad,
+            Boolean remoto,
+            List<Long> skillIds,
+            Integer salarioMin,
+            VacanteEstado estado,
+            Pageable pageable) {
+        Specification<Vacante> specification = Specification.where(VacanteSpecification.hasCiudad(ciudad))
+                .and(VacanteSpecification.isRemoto(remoto))
+                .and(VacanteSpecification.hasSkillIds(skillIds))
+                .and(VacanteSpecification.hasSalarioMinimo(salarioMin))
+                .and(VacanteSpecification.hasEstado(estado));
+
+        return vacanteRepository.findAll(specification, pageable).map(vacanteMapper::toResponse);
     }
 
     private EmpresaProfile getEmpresaByEmail(String email) {
@@ -111,5 +117,22 @@ public class VacanteServiceImpl implements VacanteService {
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
         return empresaProfileRepository.findByUser(user)
                 .orElseThrow(() -> new IllegalArgumentException("Perfil de empresa no encontrado"));
+    }
+
+    private void attachSkills(Vacante vacante, List<Long> skillIds) {
+        Set<Long> uniqueSkillIds = new LinkedHashSet<>(skillIds);
+        List<Skill> skills = skillRepository.findAllById(uniqueSkillIds);
+
+        if (skills.size() != uniqueSkillIds.size()) {
+            throw new IllegalArgumentException("Una o mas skills no existen");
+        }
+
+        for (Skill skill : skills) {
+            vacante.getSkills().add(VacanteSkill.builder()
+                    .vacante(vacante)
+                    .skill(skill)
+                    .requerido(true)
+                    .build());
+        }
     }
 }

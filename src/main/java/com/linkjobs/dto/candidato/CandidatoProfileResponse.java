@@ -14,6 +14,7 @@ public class CandidatoProfileResponse {
     private String apellido;
     private String ciudad;
     private String linkedin;
+    private String linkedinPictureUrl;
     private String cvUrl;
     private String email;
     private Instant createdAt;

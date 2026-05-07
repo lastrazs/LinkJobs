@@ -2,6 +2,7 @@ package com.linkjobs.controller;
 
 import com.linkjobs.dto.vacante.VacanteRequest;
 import com.linkjobs.dto.vacante.VacanteResponse;
+import com.linkjobs.entity.VacanteEstado;
 import com.linkjobs.service.VacanteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,10 +15,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/vacantes")
 @RequiredArgsConstructor
-@Tag(name = "Vacantes", description = "Gestión de vacantes laborales")
+@Tag(name = "Vacantes", description = "Gestion de vacantes laborales")
 public class VacanteController {
 
     private final VacanteService vacanteService;
@@ -27,8 +30,7 @@ public class VacanteController {
     @PreAuthorize("hasRole('EMPRESA')")
     public ResponseEntity<VacanteResponse> create(
             Authentication auth, @Valid @RequestBody VacanteRequest request) {
-        String email = auth.getName();
-        return ResponseEntity.ok(vacanteService.create(email, request));
+        return ResponseEntity.ok(vacanteService.create(auth.getName(), request));
     }
 
     @Operation(summary = "Actualizar una vacante existente")
@@ -36,16 +38,14 @@ public class VacanteController {
     @PreAuthorize("hasRole('EMPRESA')")
     public ResponseEntity<VacanteResponse> update(
             Authentication auth, @PathVariable Long id, @Valid @RequestBody VacanteRequest request) {
-        String email = auth.getName();
-        return ResponseEntity.ok(vacanteService.update(email, id, request));
+        return ResponseEntity.ok(vacanteService.update(auth.getName(), id, request));
     }
 
     @Operation(summary = "Eliminar una vacante")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('EMPRESA')")
     public ResponseEntity<Void> delete(Authentication auth, @PathVariable Long id) {
-        String email = auth.getName();
-        vacanteService.delete(email, id);
+        vacanteService.delete(auth.getName(), id);
         return ResponseEntity.noContent().build();
     }
 
@@ -55,9 +55,16 @@ public class VacanteController {
         return ResponseEntity.ok(vacanteService.findById(id));
     }
 
-    @Operation(summary = "Listar todas las vacantes con paginación")
+    @Operation(summary = "Listar vacantes con filtros opcionales, paginacion y ordenamiento")
     @GetMapping
-    public ResponseEntity<Page<VacanteResponse>> findAll(Pageable pageable) {
-        return ResponseEntity.ok(vacanteService.findAll(pageable));
+    public ResponseEntity<Page<VacanteResponse>> findAll(
+            @RequestParam(required = false) String ciudad,
+            @RequestParam(required = false) Boolean remoto,
+            @RequestParam(required = false) List<Long> skillIds,
+            @RequestParam(required = false) Integer salarioMin,
+            @RequestParam(required = false) VacanteEstado estado,
+            Pageable pageable) {
+        return ResponseEntity.ok(
+                vacanteService.findAll(ciudad, remoto, skillIds, salarioMin, estado, pageable));
     }
 }

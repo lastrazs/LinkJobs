@@ -1,0 +1,21 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+  mail:
+    host: localhost
+    port: 2525
+    username: test
+    password: test
+
+jwt:
+  secret: test-secret-key-for-integration-tests-only-1234567890
+  access-token-expiration-ms: 3600000
+  refresh-token-expiration-ms: 604800000
+
+app:
+  mail:
+    from: test@linkjobs.local

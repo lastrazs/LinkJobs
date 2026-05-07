@@ -30,5 +30,7 @@ public class CandidatoProfile {
 
     private String linkedin;
 
+    private String linkedinPictureUrl;
+
     private String cvUrl;
 }

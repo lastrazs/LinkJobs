@@ -5,6 +5,7 @@ import com.linkjobs.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -30,13 +31,18 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntryPoint))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/auth/**", "/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/vacantes").permitAll()
-                    .requestMatchers("/skills/**").authenticated()  
-                    .requestMatchers("/vacantes/**").authenticated()                        
-                    .anyRequest().authenticated()
+                        .requestMatchers("/auth/**", "/swagger-ui.html", "/swagger-ui/**", "/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/vacantes", "/vacantes/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/vacantes").hasRole("EMPRESA")
+                        .requestMatchers(HttpMethod.PUT, "/vacantes/**").hasRole("EMPRESA")
+                        .requestMatchers(HttpMethod.DELETE, "/vacantes/**").hasRole("EMPRESA")
+                        .requestMatchers("/candidato/perfil/**", "/candidato/skills/**", "/mis-postulaciones", "/postulaciones").hasRole("CANDIDATO")
+                        .requestMatchers("/postulaciones/**", "/vacantes/*/postulaciones").hasRole("EMPRESA")
+                        .requestMatchers("/skills/**").authenticated()
+                        .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
-                
+
         return http.build();
     }
 

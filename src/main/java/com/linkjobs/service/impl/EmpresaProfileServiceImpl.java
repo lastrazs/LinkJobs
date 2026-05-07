@@ -22,7 +22,7 @@ public class EmpresaProfileServiceImpl implements EmpresaProfileService {
 
     @Override
     @Transactional
-    public EmpresaProfileResponse createOrUpdate(String email, EmpresaProfileRequest request) {
+    public EmpresaProfileResponse createdOrUpdate(String email, EmpresaProfileRequest request) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found with email: " + email));
         

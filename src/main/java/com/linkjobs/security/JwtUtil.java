@@ -12,6 +12,9 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
+    private static final String LINKEDIN_STATE_PURPOSE = "linkedin_oauth_state";
+    private static final long LINKEDIN_STATE_EXPIRATION_MS = 10 * 60 * 1000;
+
     private final Key signingKey;
     private final long accessTokenExpirationMs;
     private final long refreshTokenExpirationMs;
@@ -46,6 +49,27 @@ public class JwtUtil {
         try {
             parseClaims(token);
             return true;
+        } catch (JwtException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    public String generateLinkedInState() {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + LINKEDIN_STATE_EXPIRATION_MS);
+
+        return Jwts.builder()
+                .setIssuedAt(now)
+                .setExpiration(expiryDate)
+                .claim("purpose", LINKEDIN_STATE_PURPOSE)
+                .signWith(signingKey, SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    public boolean validateLinkedInState(String state) {
+        try {
+            Claims claims = parseClaims(state);
+            return LINKEDIN_STATE_PURPOSE.equals(claims.get("purpose", String.class));
         } catch (JwtException | IllegalArgumentException ex) {
             return false;
         }

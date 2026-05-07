@@ -15,6 +15,4 @@ public interface CandidatoProfileMapper {
     @Mapping(source = "user.email", target = "email")
     @Mapping(source = "user.createdAt", target = "createdAt")
     CandidatoProfileResponse toResponse(CandidatoProfile entity);
-
-
 }
